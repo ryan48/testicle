@@ -226,6 +226,7 @@ input {
   font-weight: 500;
   line-height: 1.4;
   text-align: center;
+  white-space: pre-wrap;
   word-break: break-word;
 }
 
@@ -362,11 +363,11 @@ dialog::backdrop {
 }
 
 .editor-dialog {
-  width: min(720px, calc(100vw - 32px));
-  max-height: 85dvh;
+  width: min(880px, calc(100vw - 32px));
+  max-height: 88dvh;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   padding: 0;
   box-shadow: var(--shadow);
@@ -382,6 +383,7 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
@@ -392,53 +394,168 @@ dialog::backdrop {
 }
 
 .editor-list {
-  padding: 16px 20px;
+  padding: 18px 20px;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 18px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.editor-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr auto;
-  gap: 10px;
+.editor-card-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
-.editor-row input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.editor-card-num {
   font-size: 0.9rem;
-  background: var(--bg);
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
-.editor-row input:focus {
-  background: var(--surface);
-  border-color: var(--accent);
+.editor-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.btn-remove {
+.btn-card-action {
   border: none;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 6px 8px;
+  padding: 6px;
   border-radius: 6px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.btn-remove:hover {
+.btn-card-action:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.btn-card-action.btn-delete:hover {
   color: var(--danger);
   background: #fdeceb;
+}
+
+.editor-card-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr 84px;
+  gap: 16px;
+  align-items: start;
+}
+
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-bottom: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+
+.editor-textarea:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+.field-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.image-tile {
+  width: 84px;
+  height: 68px;
+  border: 1.5px dashed var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.image-tile:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.image-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.image-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.image-url-row[hidden] {
+  display: none;
+}
+
+.image-url-input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  background: var(--bg);
+}
+
+.image-url-input:focus {
+  background: var(--surface);
+  border-color: var(--accent);
 }
 
 .dialog-footer {
   display: flex;
   justify-content: space-between;
   padding: 14px 20px;
+  background: var(--surface);
   border-top: 1px solid var(--border);
 }
 
@@ -462,9 +579,13 @@ dialog::backdrop {
     height: 320px;
   }
 
-  .editor-row {
+  .editor-card-body {
     grid-template-columns: 1fr;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border);
+  }
+
+  .image-tile {
+    width: 100%;
+    height: 48px;
+    flex-direction: row;
   }
 }

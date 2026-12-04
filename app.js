@@ -116,7 +116,9 @@ function parseTesticle(text) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    const [term = '', definition = '', image = ''] = parseCsvLine(line);
+    const [rawTerm = '', rawDefinition = '', image = ''] = parseCsvLine(line);
+    const term = rawTerm.replace(/\\n/g, '\n');
+    const definition = rawDefinition.replace(/\\n/g, '\n');
     if (!term && !definition) continue;
 
     cards.push({ term, definition, image });
@@ -126,8 +128,8 @@ function parseTesticle(text) {
 }
 
 function escapeCsvField(value) {
-  const str = String(value ?? '');
-  if (/[",\r\n]/.test(str)) {
+  const str = String(value ?? '').replace(/\r?\n/g, '\\n');
+  if (/[",]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -375,37 +377,151 @@ function handleFileImport(event) {
   fileInput.value = '';
 }
 
-function createEditorRow(card = { term: '', definition: '', image: '' }) {
-  const row = document.createElement('div');
-  row.className = 'editor-row';
+function autoSizeTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(44, el.scrollHeight)}px`;
+}
 
-  const termInput = document.createElement('input');
-  termInput.type = 'text';
-  termInput.placeholder = 'Term';
+function renumberEditorCards() {
+  const cards = editorList.querySelectorAll('.editor-card');
+  cards.forEach((cardEl, idx) => {
+    const numEl = cardEl.querySelector('.editor-card-num');
+    if (numEl) numEl.textContent = String(idx + 1);
+  });
+}
+
+function createEditorRow(card = { term: '', definition: '', image: '' }) {
+  const cardEl = document.createElement('div');
+  cardEl.className = 'editor-card';
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'editor-card-header';
+
+  const numEl = document.createElement('span');
+  numEl.className = 'editor-card-num';
+  numEl.textContent = '1';
+
+  const actions = document.createElement('div');
+  actions.className = 'editor-card-actions';
+
+  const upBtn = document.createElement('button');
+  upBtn.type = 'button';
+  upBtn.className = 'btn-card-action';
+  upBtn.setAttribute('aria-label', 'Move card up');
+  upBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>';
+  upBtn.addEventListener('click', () => {
+    const prev = cardEl.previousElementSibling;
+    if (prev) {
+      editorList.insertBefore(cardEl, prev);
+      renumberEditorCards();
+    }
+  });
+
+  const downBtn = document.createElement('button');
+  downBtn.type = 'button';
+  downBtn.className = 'btn-card-action';
+  downBtn.setAttribute('aria-label', 'Move card down');
+  downBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  downBtn.addEventListener('click', () => {
+    const next = cardEl.nextElementSibling;
+    if (next) {
+      editorList.insertBefore(next, cardEl);
+      renumberEditorCards();
+    }
+  });
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.type = 'button';
+  deleteBtn.className = 'btn-card-action btn-delete';
+  deleteBtn.setAttribute('aria-label', 'Delete card');
+  deleteBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+  deleteBtn.addEventListener('click', () => {
+    cardEl.remove();
+    renumberEditorCards();
+  });
+
+  actions.append(upBtn, downBtn, deleteBtn);
+  header.append(numEl, actions);
+
+  // Body
+  const body = document.createElement('div');
+  body.className = 'editor-card-body';
+
+  // Term field
+  const termField = document.createElement('div');
+  termField.className = 'editor-field';
+  const termInput = document.createElement('textarea');
+  termInput.className = 'editor-textarea';
+  termInput.rows = 1;
+  termInput.placeholder = 'Enter term';
   termInput.value = card.term;
   termInput.setAttribute('aria-label', 'Term');
+  termInput.addEventListener('input', () => autoSizeTextarea(termInput));
+  const termLabel = document.createElement('span');
+  termLabel.className = 'field-label';
+  termLabel.textContent = 'TERM';
+  termField.append(termInput, termLabel);
 
-  const defInput = document.createElement('input');
-  defInput.type = 'text';
-  defInput.placeholder = 'Definition';
+  // Definition field
+  const defField = document.createElement('div');
+  defField.className = 'editor-field';
+  const defInput = document.createElement('textarea');
+  defInput.className = 'editor-textarea';
+  defInput.rows = 1;
+  defInput.placeholder = 'Enter definition';
   defInput.value = card.definition;
   defInput.setAttribute('aria-label', 'Definition');
+  defInput.addEventListener('input', () => autoSizeTextarea(defInput));
+  const defLabel = document.createElement('span');
+  defLabel.className = 'field-label';
+  defLabel.textContent = 'DEFINITION';
+  defField.append(defInput, defLabel);
+
+  // Image tile + collapsible URL input
+  const imageTile = document.createElement('button');
+  imageTile.type = 'button';
+  imageTile.className = 'image-tile';
+  imageTile.setAttribute('aria-label', 'Add or edit image URL');
+
+  const urlRow = document.createElement('div');
+  urlRow.className = 'image-url-row';
+  urlRow.hidden = !card.image;
 
   const imgInput = document.createElement('input');
   imgInput.type = 'url';
-  imgInput.placeholder = 'Image URL (optional)';
+  imgInput.className = 'image-url-input';
+  imgInput.placeholder = 'Paste image URL...';
   imgInput.value = card.image;
   imgInput.setAttribute('aria-label', 'Image URL');
 
-  const removeBtn = document.createElement('button');
-  removeBtn.type = 'button';
-  removeBtn.className = 'btn-remove';
-  removeBtn.textContent = '×';
-  removeBtn.setAttribute('aria-label', 'Remove card');
-  removeBtn.addEventListener('click', () => row.remove());
+  function updateImageTile() {
+    const url = imgInput.value.trim();
+    if (url) {
+      imageTile.innerHTML = '';
+      const thumb = document.createElement('img');
+      thumb.src = url;
+      thumb.alt = '';
+      thumb.addEventListener('error', () => {
+        imageTile.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Image</span>';
+      });
+      imageTile.appendChild(thumb);
+    } else {
+      imageTile.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Image</span>';
+    }
+  }
 
-  row.append(termInput, defInput, imgInput, removeBtn);
-  return row;
+  updateImageTile();
+  imageTile.addEventListener('click', () => {
+    urlRow.hidden = !urlRow.hidden;
+    if (!urlRow.hidden) imgInput.focus();
+  });
+  imgInput.addEventListener('input', updateImageTile);
+  urlRow.appendChild(imgInput);
+
+  body.append(termField, defField, imageTile);
+  cardEl.append(header, body, urlRow);
+  return cardEl;
 }
 
 function openEditor() {
@@ -417,15 +533,18 @@ function openEditor() {
       editorList.appendChild(createEditorRow(card));
     }
   }
+  renumberEditorCards();
   editorDialog.showModal();
+  editorList.querySelectorAll('.editor-textarea').forEach(autoSizeTextarea);
 }
 
 function saveEditor() {
-  const rows = editorList.querySelectorAll('.editor-row');
+  const cardEls = editorList.querySelectorAll('.editor-card');
   const nextCards = [];
 
-  for (const row of rows) {
-    const [termInput, defInput, imgInput] = row.querySelectorAll('input');
+  for (const cardEl of cardEls) {
+    const [termInput, defInput] = cardEl.querySelectorAll('.editor-textarea');
+    const imgInput = cardEl.querySelector('.image-url-input');
     const term = termInput.value.trim();
     const definition = defInput.value.trim();
     const image = imgInput.value.trim();
@@ -466,9 +585,10 @@ nextBtn.addEventListener('click', goNext);
 shuffleBtn.addEventListener('click', toggleShuffle);
 
 addCardBtn.addEventListener('click', () => {
-  const row = createEditorRow();
-  editorList.appendChild(row);
-  row.querySelector('input')?.focus();
+  const cardEl = createEditorRow();
+  editorList.appendChild(cardEl);
+  renumberEditorCards();
+  cardEl.querySelector('.editor-textarea')?.focus();
 });
 
 saveCardsBtn.addEventListener('click', saveEditor);
