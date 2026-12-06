@@ -304,67 +304,13 @@ function playCorrectChime() {
   }
 }
 
+const chuckleAudio = new Audio('chuckle.mp3');
+chuckleAudio.preload = 'auto';
+
 function playSantaChuckle() {
   try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const bursts = [
-      { start: 0, freq: 142, endFreq: 122, duration: 0.13 },
-      { start: 0.17, freq: 132, endFreq: 112, duration: 0.13 },
-      { start: 0.34, freq: 122, endFreq: 98, duration: 0.19 }
-    ];
-
-    for (const b of bursts) {
-      const t0 = now + b.start;
-
-      // Deep warm baritone "Ho" formant
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(b.freq, t0);
-      osc.frequency.exponentialRampToValueAtTime(b.endFreq, t0 + b.duration);
-
-      const formant = ctx.createBiquadFilter();
-      formant.type = 'lowpass';
-      formant.frequency.setValueAtTime(520, t0);
-      formant.Q.setValueAtTime(2.8, t0);
-
-      const voiceGain = ctx.createGain();
-      voiceGain.gain.setValueAtTime(0.0001, t0);
-      voiceGain.gain.exponentialRampToValueAtTime(0.24, t0 + 0.025);
-      voiceGain.gain.exponentialRampToValueAtTime(0.0001, t0 + b.duration);
-
-      osc.connect(formant);
-      formant.connect(voiceGain);
-      voiceGain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + b.duration + 0.02);
-
-      // Breathy "H-" puff at onset
-      const noiseLen = Math.floor(ctx.sampleRate * 0.05);
-      const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < noiseLen; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / noiseLen);
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-
-      const breathFilter = ctx.createBiquadFilter();
-      breathFilter.type = 'bandpass';
-      breathFilter.frequency.setValueAtTime(850, t0);
-      breathFilter.Q.setValueAtTime(1.5, t0);
-
-      const breathGain = ctx.createGain();
-      breathGain.gain.setValueAtTime(0.09, t0);
-      breathGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
-
-      noise.connect(breathFilter);
-      breathFilter.connect(breathGain);
-      breathGain.connect(ctx.destination);
-      noise.start(t0);
-    }
+    chuckleAudio.currentTime = 0;
+    chuckleAudio.play().catch(() => {});
   } catch {
     // Ignore audio errors
   }
