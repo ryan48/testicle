@@ -377,7 +377,10 @@ function handleFileImport(event) {
   fileInput.value = '';
 }
 
+const supportsFieldSizing = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
+
 function autoSizeTextarea(el) {
+  if (supportsFieldSizing) return;
   el.style.height = 'auto';
   el.style.height = `${Math.max(44, el.scrollHeight)}px`;
 }
@@ -390,7 +393,7 @@ function renumberEditorCards() {
   });
 }
 
-function createEditorRow(card = { term: '', definition: '', image: '' }) {
+function createEditorRow(card = { term: '', definition: '', image: '' }, index = 0) {
   const cardEl = document.createElement('div');
   cardEl.className = 'editor-card';
 
@@ -400,7 +403,7 @@ function createEditorRow(card = { term: '', definition: '', image: '' }) {
 
   const numEl = document.createElement('span');
   numEl.className = 'editor-card-num';
-  numEl.textContent = '1';
+  numEl.textContent = String(index + 1);
 
   const actions = document.createElement('div');
   actions.className = 'editor-card-actions';
@@ -525,17 +528,26 @@ function createEditorRow(card = { term: '', definition: '', image: '' }) {
 }
 
 function openEditor() {
-  editorList.innerHTML = '';
+  const frag = document.createDocumentFragment();
   if (deck.cards.length === 0) {
-    editorList.appendChild(createEditorRow());
+    frag.appendChild(createEditorRow(undefined, 0));
   } else {
-    for (const card of deck.cards) {
-      editorList.appendChild(createEditorRow(card));
-    }
+    deck.cards.forEach((card, i) => {
+      frag.appendChild(createEditorRow(card, i));
+    });
   }
-  renumberEditorCards();
+  editorList.replaceChildren(frag);
   editorDialog.showModal();
-  editorList.querySelectorAll('.editor-textarea').forEach(autoSizeTextarea);
+
+  if (!supportsFieldSizing) {
+    requestAnimationFrame(() => {
+      const textareas = Array.from(editorList.querySelectorAll('.editor-textarea'));
+      const heights = textareas.map((el) => Math.max(44, el.scrollHeight));
+      textareas.forEach((el, i) => {
+        el.style.height = `${heights[i]}px`;
+      });
+    });
+  }
 }
 
 function saveEditor() {

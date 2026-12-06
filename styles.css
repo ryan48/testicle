@@ -409,6 +409,8 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
 }
 
 .editor-card-header {
@@ -469,6 +471,7 @@ dialog::backdrop {
 .editor-textarea {
   width: 100%;
   min-height: 44px;
+  field-sizing: content;
   padding: 10px 12px;
   border: 1px solid transparent;
   border-bottom: 2px solid var(--border);
