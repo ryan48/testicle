@@ -227,7 +227,8 @@ function renderCardText(el, text) {
       throwOnError: false
     });
   } else {
-    window.katex.render(mathContent.trim(), mathSpan, {
+    const safeMath = mathContent.trim().replace(/(^|[^\\])\$/g, '$1\\$');
+    window.katex.render(safeMath, mathSpan, {
       displayMode: !prefix.trim(),
       throwOnError: false
     });
