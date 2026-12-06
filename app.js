@@ -1,4 +1,9 @@
+if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+  import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
+}
+
 const STORAGE_KEY = 'flashcards_app_v1';
+const CHUCKLE_KEY = 'flashcards_chuckle_v1';
 
 const DEFAULT_DECK = {
   title: 'Sample Deck',
@@ -16,8 +21,11 @@ let currentIndex = 0;
 let isFlipped = false;
 let isShuffled = false;
 let isComplete = false;
+let chuckleMode = loadChuckleMode();
 
 const deckTitleInput = document.getElementById('deckTitle');
+const settingsMenu = document.getElementById('settingsMenu');
+const chuckleToggle = document.getElementById('chuckleToggle');
 const importBtn = document.getElementById('importBtn');
 const emptyImportBtn = document.getElementById('emptyImportBtn');
 const exportBtn = document.getElementById('exportBtn');
@@ -67,6 +75,22 @@ function loadDeck() {
     // Ignore storage errors
   }
   return structuredClone(DEFAULT_DECK);
+}
+
+function loadChuckleMode() {
+  try {
+    return localStorage.getItem(CHUCKLE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveChuckleMode(enabled) {
+  try {
+    localStorage.setItem(CHUCKLE_KEY, String(enabled));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function saveDeck() {
@@ -241,22 +265,28 @@ function flipCard() {
 
 let audioCtx = null;
 
+function getAudioContext() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) audioCtx = new AudioContextClass();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
 function playCorrectChime() {
   try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!audioCtx) audioCtx = new AudioContextClass();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const ctx = getAudioContext();
+    if (!ctx) return;
 
-    const now = audioCtx.currentTime;
+    const now = ctx.currentTime;
     const notes = [
       { freq: 987.77, start: 0, duration: 0.11, gain: 0.16 },     // B5
       { freq: 1318.51, start: 0.085, duration: 0.32, gain: 0.2 }  // E6
     ];
 
     for (const n of notes) {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(n.freq, now + n.start);
 
@@ -265,9 +295,75 @@ function playCorrectChime() {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.duration);
 
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(ctx.destination);
       osc.start(now + n.start);
       osc.stop(now + n.start + n.duration + 0.02);
+    }
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+function playSantaChuckle() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const bursts = [
+      { start: 0, freq: 142, endFreq: 122, duration: 0.13 },
+      { start: 0.17, freq: 132, endFreq: 112, duration: 0.13 },
+      { start: 0.34, freq: 122, endFreq: 98, duration: 0.19 }
+    ];
+
+    for (const b of bursts) {
+      const t0 = now + b.start;
+
+      // Deep warm baritone "Ho" formant
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(b.freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(b.endFreq, t0 + b.duration);
+
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'lowpass';
+      formant.frequency.setValueAtTime(520, t0);
+      formant.Q.setValueAtTime(2.8, t0);
+
+      const voiceGain = ctx.createGain();
+      voiceGain.gain.setValueAtTime(0.0001, t0);
+      voiceGain.gain.exponentialRampToValueAtTime(0.24, t0 + 0.025);
+      voiceGain.gain.exponentialRampToValueAtTime(0.0001, t0 + b.duration);
+
+      osc.connect(formant);
+      formant.connect(voiceGain);
+      voiceGain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + b.duration + 0.02);
+
+      // Breathy "H-" puff at onset
+      const noiseLen = Math.floor(ctx.sampleRate * 0.05);
+      const buffer = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < noiseLen; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / noiseLen);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const breathFilter = ctx.createBiquadFilter();
+      breathFilter.type = 'bandpass';
+      breathFilter.frequency.setValueAtTime(850, t0);
+      breathFilter.Q.setValueAtTime(1.5, t0);
+
+      const breathGain = ctx.createGain();
+      breathGain.gain.setValueAtTime(0.09, t0);
+      breathGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
+
+      noise.connect(breathFilter);
+      breathFilter.connect(breathGain);
+      breathGain.connect(ctx.destination);
+      noise.start(t0);
     }
   } catch {
     // Ignore audio errors
@@ -278,7 +374,11 @@ function gradeCard(correct) {
   if (order.length === 0 || isComplete || !isFlipped) return;
 
   if (correct) {
-    playCorrectChime();
+    if (chuckleMode) {
+      playSantaChuckle();
+    } else {
+      playCorrectChime();
+    }
   }
 
   const cardIdx = order[currentIndex];
@@ -617,10 +717,23 @@ deckTitleInput.addEventListener('input', () => {
   saveDeck();
 });
 
-importBtn.addEventListener('click', () => fileInput.click());
+chuckleToggle.checked = chuckleMode;
+chuckleToggle.addEventListener('change', () => {
+  chuckleMode = chuckleToggle.checked;
+  saveChuckleMode(chuckleMode);
+  if (chuckleMode) playSantaChuckle();
+});
+
+importBtn.addEventListener('click', () => {
+  settingsMenu.hidePopover?.();
+  fileInput.click();
+});
 emptyImportBtn.addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', handleFileImport);
-exportBtn.addEventListener('click', exportDeck);
+exportBtn.addEventListener('click', () => {
+  settingsMenu.hidePopover?.();
+  exportDeck();
+});
 editBtn.addEventListener('click', openEditor);
 
 flashcard.addEventListener('click', flipCard);
