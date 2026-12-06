@@ -194,6 +194,48 @@ function updateGradeVisibility(show) {
   knowBtn.tabIndex = show ? 0 : -1;
 }
 
+const LATEX_PREFIX_RE = /\/latex\b[ \t]*/i;
+
+function renderCardText(el, text) {
+  const str = String(text ?? '');
+  const match = LATEX_PREFIX_RE.exec(str);
+  if (!match || typeof window.katex === 'undefined') {
+    el.textContent = str;
+    return;
+  }
+
+  const prefix = str.slice(0, match.index);
+  const mathContent = str.slice(match.index + match[0].length);
+
+  el.textContent = '';
+  if (prefix) {
+    el.appendChild(document.createTextNode(prefix));
+  }
+
+  const mathSpan = document.createElement('span');
+  const hasDelimiters = /\$\$[\s\S]*\$\$|\$[^$]+\$|\\\[[\s\S]*\\\]|\\\([\s\S]*\\\)/.test(mathContent);
+
+  if (hasDelimiters && typeof window.renderMathInElement === 'function') {
+    mathSpan.textContent = mathContent;
+    window.renderMathInElement(mathSpan, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true }
+      ],
+      throwOnError: false
+    });
+  } else {
+    window.katex.render(mathContent.trim(), mathSpan, {
+      displayMode: !prefix.trim(),
+      throwOnError: false
+    });
+  }
+
+  el.appendChild(mathSpan);
+}
+
 function render() {
   deckTitleInput.value = deck.title;
   const total = order.length;
@@ -231,8 +273,8 @@ function render() {
   completeState.hidden = true;
 
   const card = deck.cards[order[currentIndex]];
-  cardTerm.textContent = card.term;
-  cardDef.textContent = card.definition;
+  renderCardText(cardTerm, card.term);
+  renderCardText(cardDef, card.definition);
 
   if (card.image && card.image.trim()) {
     cardImage.src = card.image.trim();
@@ -745,3 +787,4 @@ cardImage.addEventListener('error', () => {
 });
 
 render();
+window.addEventListener('load', render);

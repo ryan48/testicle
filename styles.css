@@ -333,6 +333,10 @@ input {
   word-break: break-word;
 }
 
+.card-text .katex-display {
+  margin: 0.35em 0;
+}
+
 .card-image {
   max-width: 100%;
   max-height: 180px;
