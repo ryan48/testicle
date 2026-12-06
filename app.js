@@ -239,8 +239,47 @@ function flipCard() {
   updateGradeVisibility(isFlipped);
 }
 
+let audioCtx = null;
+
+function playCorrectChime() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!audioCtx) audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const notes = [
+      { freq: 987.77, start: 0, duration: 0.11, gain: 0.16 },     // B5
+      { freq: 1318.51, start: 0.085, duration: 0.32, gain: 0.2 }  // E6
+    ];
+
+    for (const n of notes) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+      gain.gain.setValueAtTime(0.0001, now + n.start);
+      gain.gain.exponentialRampToValueAtTime(n.gain, now + n.start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.duration + 0.02);
+    }
+  } catch {
+    // Ignore audio errors
+  }
+}
+
 function gradeCard(correct) {
   if (order.length === 0 || isComplete || !isFlipped) return;
+
+  if (correct) {
+    playCorrectChime();
+  }
 
   const cardIdx = order[currentIndex];
   if (!correct && !missed.includes(cardIdx)) {
